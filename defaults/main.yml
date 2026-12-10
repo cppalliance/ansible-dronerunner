@@ -41,7 +41,7 @@ dronerunner_munin_data_file: /opt/munin/runnercount.txt
 # Hyper-V isolated containers (Windows). Override in group_vars,
 # for example dronerunner_drone_runner_hyperv_images: "cppalliance/dronevs2015"
 dronerunner_hyperv_images: ""
-dronerunner_hyperv_memory: 8589934592  # bytes (8 GB)
+dronerunner_hyperv_memory: 25769803776  # bytes (24 GB)
 dronerunner_hyperv_cpu_count: 2
 
 # Set per OS in vars directory instead
