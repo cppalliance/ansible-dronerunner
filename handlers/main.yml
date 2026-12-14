@@ -77,3 +77,9 @@
     state: restarted
     daemon_reload: true
 
+- name: Restart drone job logger
+  ansible.builtin.systemd:
+    name: drone-job-logger
+    state: restarted
+    daemon_reload: true
+

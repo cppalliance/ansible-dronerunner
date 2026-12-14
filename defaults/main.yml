@@ -20,6 +20,30 @@ dronerunner_drone_agent_arch: "amd64"
 # Set to "" to inject nothing.
 dronerunner_environ: "B2_JOBS:8"
 
+# Per-container memory limits for Linux pipeline steps (DRONE_MEMORY_LIMIT and
+# DRONE_MEMORY_SWAP_LIMIT, in bytes). Passed by drone-runner-docker into each
+# step container's Docker HostConfig.Resources (the same kernel cgroup limit as
+# "docker run --memory --memory-swap").
+#
+# Docker defines MemorySwap as RAM + swap combined, NOT swap alone:
+#   - 8 GiB RAM and 12 GiB total allows up to 4 GiB of swap before the
+#     container's cgroup OOM killer terminates only that step (exit 137).
+#   - Set dronerunner_memory_swap_limit equal to dronerunner_memory_limit to
+#     disallow swap completely for pipeline containers.
+#   - Set dronerunner_memory_limit to 0 to leave pipeline containers uncapped.
+#
+# Note: tasks/linux.yml templates startdronerunner.sh with force: false, so
+# changing these values will not overwrite startdronerunner.sh on already
+# provisioned hosts.
+dronerunner_memory_limit: 8589934592        # bytes (8 GiB RAM)
+dronerunner_memory_swap_limit: 12884901888  # bytes (12 GiB RAM + swap total)
+
+# Lightweight log of Drone pipeline container lifecycle events (start, oom, die)
+# written by the drone-job-logger systemd service on Linux, rotated weekly via
+# /etc/logrotate.d/drone-jobs.
+dronerunner_job_log_enable: true
+dronerunner_job_log_file: /var/log/drone-jobs.log
+
 # Grace period in seconds used by stopdronerunner.sh (docker stop -t): how long
 # to wait for running jobs to finish before force-killing the runner. Linux only;
 # Windows cannot drain via stop timeout (see stopdronerunner.bat).

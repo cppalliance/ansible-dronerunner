@@ -508,6 +508,83 @@
     group: root
     mode: "0700"
 
+# Lightweight per-host log of Drone pipeline container lifecycle events
+# (start, oom, die) to correlate host crashes or OOM kills with the repo and
+# build running at the time, without enabling noisy DRONE_DEBUG runner logs.
+- name: Install drone-job-logger.sh script
+  ansible.builtin.template:
+    src: drone-job-logger.sh.j2
+    dest: "{{ dronerunner_scripts_dir }}/drone-job-logger.sh"
+    owner: root
+    group: root
+    mode: "0700"
+  notify: Restart drone job logger
+  when: dronerunner_job_log_enable | bool
+
+- name: Install drone-job-logger systemd service
+  ansible.builtin.template:
+    src: drone-job-logger.service.j2
+    dest: /etc/systemd/system/drone-job-logger.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart drone job logger
+  when: dronerunner_job_log_enable | bool
+
+- name: Make sure drone-job-logger is enabled
+  ansible.builtin.systemd:
+    name: drone-job-logger
+    state: started
+    enabled: true
+    daemon_reload: true
+  when: dronerunner_job_log_enable | bool
+
+- name: Install logrotate config for drone job log
+  ansible.builtin.template:
+    src: logrotate-drone-jobs.j2
+    dest: /etc/logrotate.d/drone-jobs
+    owner: root
+    group: root
+    mode: "0644"
+  when: dronerunner_job_log_enable | bool
+
+- name: Check for drone-job-logger service
+  ansible.builtin.stat:
+    path: /etc/systemd/system/drone-job-logger.service
+  register: dronerunner_job_logger_unit
+  when: not (dronerunner_job_log_enable | bool)
+
+- name: Stop drone-job-logger service
+  ansible.builtin.systemd:
+    name: drone-job-logger
+    state: stopped
+    enabled: false
+  when:
+    - not (dronerunner_job_log_enable | bool)
+    - dronerunner_job_logger_unit.stat is defined
+    - dronerunner_job_logger_unit.stat.exists | default(false)
+
+- name: Remove drone-job-logger service
+  ansible.builtin.file:
+    path: /etc/systemd/system/drone-job-logger.service
+    state: absent
+  register: dronerunner_job_logger_unit_removed
+  when: not (dronerunner_job_log_enable | bool)
+
+- name: Reload systemd after removing drone-job-logger service  # noqa no-handler
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: dronerunner_job_logger_unit_removed is changed
+
+- name: Remove drone-job-logger script and logrotate config
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ dronerunner_scripts_dir }}/drone-job-logger.sh"
+    - /etc/logrotate.d/drone-jobs
+  when: not (dronerunner_job_log_enable | bool)
+
 - name: Create developers group
   ansible.builtin.group:
     name: "{{ dronerunner_developers_group }}"

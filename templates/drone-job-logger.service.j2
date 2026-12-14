@@ -1,0 +1,18 @@
+# {{ ansible_managed }}
+#
+# Watches Docker container lifecycle events (start, oom, die) for Drone
+# pipeline steps and appends one line per event to {{ dronerunner_job_log_file }}.
+
+[Unit]
+Description=Log Drone pipeline container start, oom, and die events
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=simple
+ExecStart={{ dronerunner_scripts_dir }}/drone-job-logger.sh
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

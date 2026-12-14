@@ -18,6 +18,12 @@ docker run -d \
 {% if dronerunner_environ %}
   -e DRONE_RUNNER_ENVIRON="{{ dronerunner_environ }}" \
 {% endif %}
+{% if dronerunner_memory_limit | default(0) | int > 0 %}
+  -e DRONE_MEMORY_LIMIT="{{ dronerunner_memory_limit }}" \
+{% if dronerunner_memory_swap_limit | default(0) | int > 0 %}
+  -e DRONE_MEMORY_SWAP_LIMIT="{{ dronerunner_memory_swap_limit }}" \
+{% endif %}
+{% endif %}
 {% if dronerunner_github_token is defined and dronerunner_github_mode in ['proxy', 'mirror'] %}
   -v {{ dronerunner_env_file }}:{{ dronerunner_env_file }}:ro \
   -e DRONE_RUNNER_ENV_FILE="{{ dronerunner_env_file }}" \

@@ -1,0 +1,23 @@
+#!/bin/bash
+# {{ ansible_managed }}
+#
+# Streams Docker container events for Drone pipeline steps (identified by the
+# io.drone=true label that drone-runner-docker sets on every step container)
+# and appends a compact UTC-timestamped line to {{ dronerunner_job_log_file }}.
+#
+# Re-opening the log path with >> on each line avoids holding a stale file
+# descriptor across logrotate rotations, so logrotate needs neither
+# copytruncate nor a service restart.
+
+set -euo pipefail
+
+/usr/bin/docker events \
+  --filter 'type=container' \
+  --filter 'label=io.drone=true' \
+  --filter 'event=start' \
+  --filter 'event=oom' \
+  --filter 'event=die' \
+  --format '{% raw %}{{.Action}} {{index .Actor.Attributes "io.drone.repo.slug"}} #{{index .Actor.Attributes "io.drone.build.number"}} stage="{{index .Actor.Attributes "io.drone.stage.name"}}" step="{{index .Actor.Attributes "io.drone.step.name"}}"{{with index .Actor.Attributes "exitCode"}} exit={{.}}{{end}}{% endraw %}' \
+  | while IFS= read -r line; do
+      printf '%s %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$line" >> "{{ dronerunner_job_log_file }}"
+    done
