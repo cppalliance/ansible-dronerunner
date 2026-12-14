@@ -1,0 +1,57 @@
+# Remove Docker images not matching dronerunner_cleaner_exclude_list.
+
+$ErrorActionPreference = 'Continue'
+$LogFile = 'C:\Windows\Temp\clean.txt'
+$CleanerExcludeList = '{{ dronerunner_cleaner_exclude_list | replace("'", "''") }}'
+
+$transcriptStarted = $false
+try {
+    Start-Transcript -Path $LogFile -Force -ErrorAction Stop | Out-Null
+    $transcriptStarted = $true
+} catch {
+    # Continue without transcript if one is already active or the log path is unavailable.
+}
+
+try {
+    if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+        $dockerDir = 'C:\Program Files\Docker'
+        if (Test-Path $dockerDir) {
+            $env:Path = "$env:Path;$dockerDir"
+        }
+    }
+
+    if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+        Write-Output 'docker executable not found on PATH.'
+        exit 1
+    }
+
+    $images = @(docker images --format '{% raw %}{{.Repository}}:{{.Tag}} {{.ID}}{% endraw %}' 2>&1)
+    if ($LASTEXITCODE -ne 0) {
+        Write-Output "docker images failed (exit $LASTEXITCODE):"
+        $images | ForEach-Object { Write-Output "$_" }
+        exit 1
+    }
+
+    $lines = @($images | Where-Object { -not [string]::IsNullOrWhiteSpace("$_") })
+    if (-not [string]::IsNullOrEmpty($CleanerExcludeList)) {
+        $lines = @($lines | Where-Object { "$_" -notmatch $CleanerExcludeList })
+    }
+
+    $seen = @{}
+    foreach ($line in $lines) {
+        $parts = ("$line".Trim() -split '\s+')
+        if ($parts.Length -lt 2) { continue }
+        $ref = $parts[0]
+        $id = $parts[1]
+        if ($seen.ContainsKey($id)) { continue }
+        $seen[$id] = $true
+        Write-Output "Removing $ref ($id)"
+        docker rmi $id 2>&1 | ForEach-Object { Write-Output "$_" }
+    }
+} finally {
+    if ($transcriptStarted) {
+        Stop-Transcript | Out-Null
+    }
+}
+
+exit 0

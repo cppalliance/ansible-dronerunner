@@ -81,21 +81,23 @@
     src: stopdronerunner.bat
     dest: "{{ dronerunner_scripts_dir_win }}\\stopdronerunner.bat"
 
-- name: Install clean.sh script
-  ansible.builtin.template:
-    src: clean.sh.j2
-    dest: "{{ dronerunner_scripts_dir_win }}\\clean.sh"
-    owner: root
-    group: root
-    mode: "0755"
+- name: Install clean.ps1 script
+  ansible.windows.win_template:
+    src: clean.ps1.j2
+    dest: "{{ dronerunner_scripts_dir_win }}\\clean.ps1"
 
-- name: Create a scheduled task to run clean.sh
+- name: Remove legacy clean.sh script
+  ansible.windows.win_file:
+    path: "{{ dronerunner_scripts_dir_win }}\\clean.sh"
+    state: absent
+
+- name: Create a scheduled task to run clean.ps1
   community.windows.win_scheduled_task:
     name: ScheduledDockerImageCleanup
     description: scheduled_docker_image_cleanup
     actions:
-      - path: "C:\\Program Files\\Git\\bin\\bash.exe"
-        arguments: C:\opt\drone\scripts\clean.sh
+      - path: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+        arguments: '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{{ dronerunner_scripts_dir_win }}\clean.ps1"'
     triggers:
       - type: monthlydow
         weeks_of_month: 1
@@ -105,5 +107,6 @@
     username: Administrator
     password: "{{ dronerunner_machine_password }}"
     logon_type: s4u
+    run_level: highest
     state: present
     enabled: true
